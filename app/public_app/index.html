@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Podcast Visualizer</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, sans-serif;
+    background: #03040a;
+    color: #e6f7ff;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 16px;
+  }
+  .card {
+    width: 100%;
+    max-width: 480px;
+    background: rgba(10,12,20,0.8);
+    border: 1px solid rgba(0,224,255,0.25);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 0 40px rgba(0,224,255,0.1);
+  }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 4px;
+    background: linear-gradient(90deg, #00e0ff, #7c3aed);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  p.sub { color: #8aa; font-size: 13px; margin: 0 0 20px; }
+  label.section-label {
+    display: block;
+    font-size: 12px;
+    color: #8aa;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    margin-top: 16px;
+  }
+  .res-toggle {
+    display: flex;
+    gap: 10px;
+  }
+  .res-btn {
+    flex: 1;
+    padding: 14px 10px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(0,224,255,0.3);
+    background: rgba(255,255,255,0.03);
+    color: #cde;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .res-btn.active {
+    border-color: #00e0ff;
+    background: linear-gradient(90deg, rgba(0,224,255,0.15), rgba(124,58,237,0.15));
+    color: #00e0ff;
+    box-shadow: 0 0 16px rgba(0,224,255,0.25);
+  }
+  .res-btn .shape {
+    display: block;
+    margin: 0 auto 6px;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+  }
+  .upload-box {
+    border: 2px dashed rgba(0,224,255,0.4);
+    border-radius: 12px;
+    padding: 28px 16px;
+    text-align: center;
+    cursor: pointer;
+    margin-top: 16px;
+  }
+  .upload-box input { display: none; }
+  audio { width: 100%; margin-top: 16px; }
+  button.primary {
+    width: 100%;
+    margin-top: 16px;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #00e0ff, #7c3aed);
+    color: #03040a;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  button.primary:disabled { opacity: 0.5; }
+  .progress-wrap {
+    margin-top: 18px;
+    height: 10px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.08);
+    overflow: hidden;
+    display: none;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #00e0ff, #7c3aed);
+    transition: width 0.3s;
+  }
+  .status { font-size: 13px; color: #9cf; margin-top: 8px; }
+  a.download {
+    display: none;
+    margin-top: 16px;
+    text-align: center;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid #00e0ff;
+    color: #00e0ff;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  video { width: 100%; margin-top: 16px; border-radius: 8px; display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Podcast Visualizer</h1>
+  <p class="sub">Upload audio, get a neon glowing video</p>
+
+  <label class="section-label">VIDEO RESOLUTION</label>
+  <div class="res-toggle">
+    <div class="res-btn active" id="resLandscape" data-mobile="0">
+      <span class="shape" style="width:28px;height:16px;"></span>
+      16:9 Landscape
+    </div>
+    <div class="res-btn" id="resPortrait" data-mobile="1">
+      <span class="shape" style="width:16px;height:28px;"></span>
+      9:16 Portrait
+    </div>
+  </div>
+
+  <div class="upload-box" onclick="document.getElementById('fileInput').click()">
+    <div id="uploadLabel">Tap to select audio file</div>
+    <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" />
+  </div>
+
+  <audio id="audioPreview" controls style="display:none;"></audio>
+
+  <button class="primary" id="renderBtn" disabled>Generate Video</button>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+  <div class="status" id="statusText"></div>
+
+  <video id="resultVideo" controls></video>
+  <a class="download" id="downloadLink">Download Video</a>
+</div>
+
+<script>
+  const fileInput = document.getElementById('fileInput');
+  const uploadLabel = document.getElementById('uploadLabel');
+  const audioPreview = document.getElementById('audioPreview');
+  const renderBtn = document.getElementById('renderBtn');
+  const progressWrap = document.getElementById('progressWrap');
+  const progressBar = document.getElementById('progressBar');
+  const statusText = document.getElementById('statusText');
+  const resultVideo = document.getElementById('resultVideo');
+  const downloadLink = document.getElementById('downloadLink');
+  const resLandscape = document.getElementById('resLandscape');
+  const resPortrait = document.getElementById('resPortrait');
+
+  let uploadedFileName = null;
+  let selectedMobile = '0';
+
+  resLandscape.addEventListener('click', () => {
+    selectedMobile = '0';
+    resLandscape.classList.add('active');
+    resPortrait.classList.remove('active');
+  });
+  resPortrait.addEventListener('click', () => {
+    selectedMobile = '1';
+    resPortrait.classList.add('active');
+    resLandscape.classList.remove('active');
+  });
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    uploadLabel.textContent = file.name;
+    audioPreview.src = URL.createObjectURL(file);
+    audioPreview.style.display = 'block';
+    renderBtn.disabled = false;
+  });
+
+  renderBtn.addEventListener('click', async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    renderBtn.disabled = true;
+    statusText.textContent = 'Uploading...';
+
+    const formData = new FormData();
+    formData.append('audio', file);
+
+    const uploadRes = await fetch('/api/upload', { method: 'POST', body: formData });
+    const uploadData = await uploadRes.json();
+    uploadedFileName = uploadData.audioFileName;
+
+    statusText.textContent = 'Starting render...';
+    progressWrap.style.display = 'block';
+
+    const renderRes = await fetch(`/api/render?audioFileName=${uploadedFileName}&mobile=${selectedMobile}`);
+    const renderData = await renderRes.json();
+    const jobId = renderData.jobId;
+
+    const poll = setInterval(async () => {
+      const progRes = await fetch(`/api/progress/${jobId}`);
+      const progData = await progRes.json();
+      progressBar.style.width = (progData.progress || 0) + '%';
+      statusText.textContent = `${progData.status} - ${progData.progress || 0}%`;
+
+      if (progData.status === 'done') {
+        clearInterval(poll);
+        resultVideo.src = progData.url;
+        resultVideo.style.display = 'block';
+        downloadLink.href = progData.url;
+        downloadLink.style.display = 'block';
+        renderBtn.disabled = false;
+        statusText.textContent = 'Done!';
+      }
+      if (progData.status === 'error') {
+        clearInterval(poll);
+        statusText.textContent = 'Error: ' + progData.error;
+        renderBtn.disabled = false;
+      }
+    }, 1500);
+  });
+</script>
+</body>
+</html>
